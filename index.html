@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PACEFORGE — Polarized Running Coach System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ================= SCREEN 1: DUAL-ROLE LOGIN ================= -->
+  <section id="loginScreen" class="login-wrapper">
+    <div class="login-container">
+      <div class="brand-header">
+        <span class="badge-pill">POLARIZED 80/20 SYSTEM</span>
+        <h1>PACE<span>FORGE</span></h1>
+        <p>Sistem manajemen kepelatihan lari terpolarisasi yang menyesuaikan zona fisiologis berdasarkan kemampuan setiap atlet.</p>
+      </div>
+
+      <div class="role-grid">
+        <!-- Pilihan 1: Login Coach -->
+        <div class="role-card coach-card">
+          <div class="role-icon">📋</div>
+          <h2>Login sebagai Coach</h2>
+          <p>Susun & edit program latihan, atur fokus fisiologis, pantau <em>recovery ratio</em>, <em>training load</em>, dan distribusi 80/20 atlet.</p>
+          <div class="input-group">
+            <label for="coachPinInput">PIN Akses Coach (Default: 1234)</label>
+            <input type="password" id="coachPinInput" placeholder="Masukkan PIN Coach" value="1234" maxlength="8" />
+          </div>
+          <button id="btnLoginCoach" class="btn btn-primary full-width">Masuk Dashboard Coach</button>
+        </div>
+
+        <!-- Pilihan 2: Login Atlet -->
+        <div class="role-card athlete-card">
+          <div class="role-icon">🏃</div>
+          <h2>Login sebagai Atlet</h2>
+          <p>Lihat jadwal latihan harian, target <em>pace</em> sesuai PB pribadi, fokus sesi, serta laporkan hasil latihan &amp; tingkat kelelahan.</p>
+          <div class="input-group">
+            <label for="athleteSelectLogin">Pilih Profil Atlet</label>
+            <select id="athleteSelectLogin"></select>
+          </div>
+          <button id="btnLoginAthlete" class="btn btn-accent full-width">Masuk Portal Atlet</button>
+        </div>
+      </div>
+
+      <div class="login-footer">
+        <button id="btnResetDemo" class="btn-link">Reset Data Contoh (Demo)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SCREEN 2: COACH DASHBOARD ================= -->
+  <div id="coachApp" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-small">PACE<span>FORGE</span></div>
+        <span class="role-badge badge-coach">MODE COACH</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnExportData" class="btn btn-ghost btn-sm" title="Unduh backup data JSON">Export JSON</button>
+        <label class="btn btn-ghost btn-sm file-label" title="Muat backup data JSON">
+          Import JSON
+          <input type="file" id="inputImportData" accept=".json" hidden />
+        </label>
+        <button id="btnLogoutCoach" class="btn btn-danger btn-sm">Keluar</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Filter Atlet & Aksi Utama -->
+      <div class="toolbar">
+        <div class="filter-box">
+          <label for="coachAthleteFilter">Filter Atlet:</label>
+          <select id="coachAthleteFilter"></select>
+        </div>
+        <div class="toolbar-buttons">
+          <button id="btnOpenAthleteModal" class="btn btn-secondary">+ Tambah / Edit Atlet</button>
+          <button id="btnOpenWorkoutModal" class="btn btn-primary">+ Tambah Program Latihan</button>
+        </div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">TOTAL MILEAGE</span>
+          <div class="kpi-value" id="kpiMileage">0.0 km</div>
+          <span class="kpi-sub" id="kpiMileageSub">Akumulasi volume program</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">TRAINING LOAD (sRPE)</span>
+          <div class="kpi-value" id="kpiLoad">0 AU</div>
+          <span class="kpi-sub">Durasi (menit) × RPE</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">RATA-RATA RECOVERY RATIO</span>
+          <div class="kpi-value" id="kpiRecoveryRatio">-</div>
+          <span class="kpi-sub">Rasio Kerja : Istirahat sesi interval</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">SESI SELESAI</span>
+          <div class="kpi-value" id="kpiCompletion">0 / 0</div>
+          <span class="kpi-sub" id="kpiReadiness">Kesiapan rata-rata: -</span>
+        </div>
+      </section>
+
+      <!-- Polarized Distribution Bar (80/20 Analyzer) -->
+      <section class="panel polarized-panel">
+        <div class="panel-header">
+          <div>
+            <h3>Distribusi Intensitas Terpolarisasi (Target Ideal: ~80% Z1 · &lt;5% Z2 · ~15–20% Z3)</h3>
+            <p class="panel-desc">Mencegah atlet terjebak di "zona abu-abu" (Z2 berlebih) agar adaptasi aerobik dan kecepatan maksimal tetap optimal.</p>
+          </div>
+          <span id="polarizedStatusBadge" class="status-pill status-ok">TERPOLARISASI IDEAL</span>
+        </div>
+
+        <div class="polarized-bar-wrapper">
+          <div id="barZ1" class="p-bar z1-bg" style="width: 80%">Z1: 80%</div>
+          <div id="barZ2" class="p-bar z2-bg" style="width: 5%">Z2: 5%</div>
+          <div id="barZ3" class="p-bar z3-bg" style="width: 15%">Z3: 15%</div>
+        </div>
+
+        <div class="zone-legend">
+          <span><i class="dot z1-bg"></i> <strong>Zone 1 (Low / Easy):</strong> Aerobik dasar &amp; pemulihan</span>
+          <span><i class="dot z2-bg"></i> <strong>Zone 2 (Moderate / Threshold):</strong> Ambang laktat (dibatasi)</span>
+          <span><i class="dot z3-bg"></i> <strong>Zone 3 (High / VO2max):</strong> Kapasitas aerobik puncak &amp; kecepatan lomba</span>
+        </div>
+      </section>
+
+      <!-- Profil & Zona Pace Individual Atlet -->
+      <section id="athleteProfileBanner" class="panel athlete-zones-panel"></section>
+
+      <!-- Daftar Program Latihan -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h3>Daftar Program &amp; Sesi Latihan</h3>
+            <p class="panel-desc">Setiap sesi otomatis menghitung target pace individual, <em>recovery ratio</em>, <em>training load</em>, dan <em>mileage</em>.</p>
+          </div>
+        </div>
+        <div id="coachWorkoutList" class="workout-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= SCREEN 3: ATHLETE DASHBOARD ================= -->
+  <div id="athleteApp" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="logo-small">PACE<span>FORGE</span></div>
+        <span class="role-badge badge-athlete">PORTAL ATLET</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="athleteHeaderName" class="header-user-name"></span>
+        <button id="btnLogoutAthlete" class="btn btn-danger btn-sm">Keluar</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Zona Pace Pribadi Atlet -->
+      <section id="athletePersonalZones" class="panel athlete-zones-panel"></section>
+
+      <!-- Statistik Pribadi Atlet -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">TARGET MILEAGE SAYA</span>
+          <div class="kpi-value" id="athKpiMileage">0.0 km</div>
+          <span class="kpi-sub">Total jarak program aktif</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">TRAINING LOAD SAYA</span>
+          <div class="kpi-value" id="athKpiLoad">0 AU</div>
+          <span class="kpi-sub">Beban latihan terakumulasi</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">POLA TERPOLARISASI SAYA</span>
+          <div class="kpi-value" id="athKpiPolarized">80 / 5 / 15</div>
+          <span class="kpi-sub">Rasio Z1 / Z2 / Z3 (%)</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">KEPATUHAN LATIHAN</span>
+          <div class="kpi-value" id="athKpiCompliance">0%</div>
+          <span class="kpi-sub">Sesi terlaksana</span>
+        </div>
+      </section>
+
+      <!-- Jadwal Latihan Atlet -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h3>Jadwal &amp; Fokus Latihan Saya</h3>
+            <p class="panel-desc">Ikuti zona pace yang sudah disesuaikan dengan PB Anda. Klik "Catat Hasil" setelah selesai berlari.</p>
+          </div>
+        </div>
+        <div id="athleteWorkoutList" class="workout-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= MODAL 1: TAMBAH / EDIT WORKOUT (COACH) ================= -->
+  <div id="workoutModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="workoutModalTitle">Tambah Program Latihan Terpolarisasi</h3>
+        <button type="button" class="btn-close" data-close="workoutModal">&times;</button>
+      </div>
+      <form id="workoutForm" class="modal-body">
+        <input type="hidden" id="editWorkoutId" />
+
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label for="wAthleteId">Pilih Atlet *</label>
+            <select id="wAthleteId" required></select>
+          </div>
+          <div class="input-group">
+            <label for="wDate">Tanggal Latihan *</label>
+            <input type="date" id="wDate" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label for="wTitle">Nama Sesi Latihan *</label>
+            <input type="text" id="wTitle" placeholder="Contoh: 5 x 1000m VO2max Track" required />
+          </div>
+          <div class="input-group">
+            <label for="wZone">Zona Intensitas Terpolarisasi *</label>
+            <select id="wZone" required>
+              <option value="Z1">Zone 1 — Low Intensity / Easy (80% Base)</option>
+              <option value="Z2">Zone 2 — Moderate / Threshold (Grey Zone)</option>
+              <option value="Z3">Zone 3 — High Intensity / VO2max &amp; Speed (20%)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="wFocus">Fokus Adaptasi Latihan (Tujuan Fisiologis) *</label>
+          <select id="wFocus" required>
+            <option value="Aerobic Base &amp; Efisiensi Kapiler (Z1)">Aerobic Base &amp; Efisiensi Kapiler (Z1)</option>
+            <option value="VO2max &amp; Kapasitas Pompa Jantung (Z3)">VO2max &amp; Kapasitas Pompa Jantung (Z3)</option>
+            <option value="Lactate Threshold &amp; Klirens Laktat (Z2)">Lactate Threshold &amp; Klirens Laktat (Z2)</option>
+            <option value="Race Pace Specific &amp; Toleransi Glikolitik (Z3)">Race Pace Specific &amp; Toleransi Glikolitik (Z3)</option>
+            <option value="Neuromuscular Speed &amp; Ekonomi Lari">Neuromuscular Speed &amp; Ekonomi Lari</option>
+            <option value="Active Recovery &amp; Regenerasi Otot (Z1)">Active Recovery &amp; Regenerasi Otot (Z1)</option>
+          </select>
+        </div>
+
+        <div class="form-section-title">Struktur Volume &amp; Kalkulator Recovery Ratio</div>
+        <div class="form-grid-4">
+          <div class="input-group">
+            <label for="wWarmupKm">Warm-up (km)</label>
+            <input type="number" id="wWarmupKm" step="0.1" min="0" value="2" />
+          </div>
+          <div class="input-group">
+            <label for="wReps">Repetisi (Set)</label>
+            <input type="number" id="wReps" step="1" min="1" value="5" required />
+          </div>
+          <div class="input-group">
+            <label for="wWorkDistM">Jarak Kerja / Rep (m)</label>
+            <input type="number" id="wWorkDistM" step="50" min="50" value="1000" required />
+          </div>
+          <div class="input-group">
+            <label for="wCooldownKm">Cool-down (km)</label>
+            <input type="number" id="wCooldownKm" step="0.1" min="0" value="1.5" />
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="input-group">
+            <label for="wWorkSecOverride">Durasi Kerja/Rep (detik, 0=Auto)</label>
+            <input type="number" id="wWorkSecOverride" step="1" min="0" value="0" />
+          </div>
+          <div class="input-group">
+            <label for="wRestSec">Durasi Istirahat Antar Rep (detik)</label>
+            <input type="number" id="wRestSec" step="5" min="0" value="120" required />
+          </div>
+          <div class="input-group">
+            <label for="wRestType">Jenis Istirahat</label>
+            <select id="wRestType">
+              <option value="jog">Jogging Ringan (Masuk Mileage)</option>
+              <option value="static">Diam / Jalan Kaki (Static)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label for="wTargetRpe">Target RPE Sesi (Skala 1–10)</label>
+            <input type="number" id="wTargetRpe" step="0.5" min="1" max="10" value="8.5" required />
+          </div>
+          <div class="input-group">
+            <label for="wNotes">Instruksi Teknis Coach</label>
+            <input type="text" id="wNotes" placeholder="Contoh: Jaga ritme konsisten, jangan sprint di rep pertama" />
+          </div>
+        </div>
+
+        <!-- Live Preview Box -->
+        <div class="live-preview-box">
+          <div class="preview-title">KALKULASI OTOMATIS SESUAI KEMAMPUAN ATLET</div>
+          <div class="preview-grid">
+            <div>
+              <span class="p-lbl">Target Pace Atlet</span>
+              <strong id="prevTargetPace">-</strong>
+            </div>
+            <div>
+              <span class="p-lbl">Recovery Ratio (Kerja : Istirahat)</span>
+              <strong id="prevRecoveryRatio">-</strong>
+              <small id="prevRecoveryDesc">-</small>
+            </div>
+            <div>
+              <span class="p-lbl">Total Mileage Sesi</span>
+              <strong id="prevMileage">-</strong>
+            </div>
+            <div>
+              <span class="p-lbl">Estimasi Training Load</span>
+              <strong id="prevTrainingLoad">-</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="workoutModal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Program Latihan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: KELOLA PROFIL ATLET (COACH) ================= -->
+  <div id="athleteModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Kelola Profil &amp; Kemampuan Atlet</h3>
+        <button type="button" class="btn-close" data-close="athleteModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="existing-athletes-box">
+          <label>Pilih Atlet untuk Diedit atau Buat Baru:</label>
+          <select id="manageAthleteSelect"></select>
+        </div>
+
+        <form id="athleteForm">
+          <input type="hidden" id="editAthleteId" />
+          <div class="form-grid-2">
+            <div class="input-group">
+              <label for="aName">Nama Lengkap Atlet *</label>
+              <input type="text" id="aName" placeholder="Contoh: Raka Pratama" required />
+            </div>
+            <div class="input-group">
+              <label for="aEvent">Nomor Spesialisasi *</label>
+              <select id="aEvent" required>
+                <option value="800m">800m Track</option>
+                <option value="1500m">1500m Track</option>
+                <option value="3000m">3000m Track</option>
+                <option value="5000m Track">5000m Track</option>
+                <option value="5K Road" selected>5K Road</option>
+                <option value="10K Road">10K Road</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="input-group">
+              <label for="aPb5k">Acuan PB 5K (Format MM:SS) *</label>
+              <input type="text" id="aPb5k" placeholder="18:40" pattern="[0-9]{1,2}:[0-5][0-9]" required />
+            </div>
+            <div class="input-group">
+              <label for="aWeeklyTarget">Target Mileage Mingguan (km)</label>
+              <input type="number" id="aWeeklyTarget" min="10" max="200" value="50" required />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="aInjuryNote">Catatan Kondisi / Riwayat Cedera</label>
+            <input type="text" id="aInjuryNote" placeholder="Contoh: Sehat, fokus penguatan betis kiri" />
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" id="btnDeleteAthlete" class="btn btn-danger hidden">Hapus Atlet</button>
+            <button type="submit" class="btn btn-primary">Simpan Data Atlet</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: CHECK-IN & LOG LATIHAN (ATHLETE) ================= -->
+  <div id="logModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Catat Hasil Latihan &amp; Kesiapan</h3>
+        <button type="button" class="btn-close" data-close="logModal">&times;</button>
+      </div>
+      <form id="logForm" class="modal-body">
+        <input type="hidden" id="logWorkoutId" />
+        <p id="logWorkoutSummary" class="panel-desc"></p>
+
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label for="lActualKm">Jarak Aktual Ditempuh (km) *</label>
+            <input type="number" id="lActualKm" step="0.05" min="0.5" required />
+          </div>
+          <div class="input-group">
+            <label for="lActualMin">Durasi Total Sesi (menit) *</label>
+            <input type="number" id="lActualMin" step="1" min="5" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="input-group">
+            <label for="lActualRpe">RPE Dirasakan (1 = Sangat Ringan, 10 = Maksimal) *</label>
+            <input type="number" id="lActualRpe" step="0.5" min="1" max="10" required />
+          </div>
+          <div class="input-group">
+            <label for="lReadiness">Kesiapan Tubuh Hari Ini (1–5) *</label>
+            <select id="lReadiness" required>
+              <option value="5">5 — Sangat Bugar &amp; Segar</option>
+              <option value="4" selected>4 — Baik / Normal</option>
+              <option value="3">3 — Sedikit Lelah</option>
+              <option value="2">2 — Berat / Kurang Tidur</option>
+              <option value="1">1 — Nyeri Otot / Butuh Pemulihan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="lAthleteNote">Catatan Atlet untuk Coach</label>
+          <input type="text" id="lAthleteNote" placeholder="Contoh: Napas terkontrol di rep 1-4, rep 5 agak berat" />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="logModal">Batal</button>
+          <button type="submit" class="btn btn-accent">Kirim Laporan Latihan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
